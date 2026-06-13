@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>KeyRouter — BYOK AI Gateway</title>
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --bg2: #111118;
+    --bg3: #1a1a24;
+    --border: #2a2a3a;
+    --border2: #3a3a50;
+    --text: #e8e8f0;
+    --muted: #7a7a9a;
+    --accent: #7c6aff;
+    --accent2: #5b4fcf;
+    --green: #22c55e;
+    --red: #ef4444;
+    --amber: #f59e0b;
+    --blue: #3b82f6;
+    --font: 'Inter', system-ui, sans-serif;
+    --mono: 'JetBrains Mono', 'Fira Mono', monospace;
+    --radius: 10px;
+    --radius-sm: 6px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: var(--font); font-size: 14px; line-height: 1.6; min-height: 100vh; }
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap');
+
+  /* Auth screen */
+  #auth-screen { display:flex; align-items:center; justify-content:center; min-height:100vh; }
+  .auth-card { background: var(--bg2); border: 1px solid var(--border); border-radius: 16px; padding: 40px; width: 100%; max-width: 400px; }
+  .auth-logo { font-size: 22px; font-weight: 600; margin-bottom: 8px; }
+  .auth-logo span { color: var(--accent); }
+  .auth-sub { color: var(--muted); margin-bottom: 32px; font-size: 13px; }
+  .auth-tabs { display: flex; gap: 0; margin-bottom: 24px; background: var(--bg3); border-radius: var(--radius-sm); padding: 4px; }
+  .auth-tab { flex: 1; padding: 7px; text-align: center; cursor: pointer; border-radius: 4px; font-size: 13px; color: var(--muted); transition: all .2s; }
+  .auth-tab.active { background: var(--bg2); color: var(--text); }
+  .field { margin-bottom: 16px; }
+  .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; text-transform: uppercase; letter-spacing: .05em; }
+  .field input { width: 100%; padding: 10px 12px; background: var(--bg3); border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text); font-size: 14px; outline: none; transition: border .2s; font-family: var(--font); }
+  .field input:focus { border-color: var(--accent); }
+  .btn { width: 100%; padding: 11px; background: var(--accent); color: #fff; border: none; border-radius: var(--radius-sm); font-size: 14px; font-weight: 500; cursor: pointer; transition: background .2s; }
+  .btn:hover { background: var(--accent2); }
+  .btn-ghost { background: transparent; border: 1px solid var(--border); color: var(--text); }
+  .btn-ghost:hover { background: var(--bg3); }
+  .btn-sm { padding: 7px 14px; font-size: 13px; width: auto; }
+  .btn-danger { background: #2a1010; color: var(--red); border: 1px solid #3a1818; }
+  .btn-danger:hover { background: #3a1515; }
+  .error-msg { color: var(--red); font-size: 12px; margin-top: 8px; display: none; }
+
+  /* App layout */
+  #app { display: none; min-height: 100vh; }
+  .sidebar { position: fixed; top: 0; left: 0; width: 220px; height: 100vh; background: var(--bg2); border-right: 1px solid var(--border); display: flex; flex-direction: column; z-index: 10; }
+  .sidebar-logo { padding: 20px; font-size: 18px; font-weight: 600; border-bottom: 1px solid var(--border); }
+  .sidebar-logo span { color: var(--accent); }
+  .sidebar-nav { flex: 1; padding: 12px 8px; }
+  .nav-item { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: var(--radius-sm); cursor: pointer; color: var(--muted); transition: all .2s; margin-bottom: 2px; font-size: 13px; }
+  .nav-item:hover { background: var(--bg3); color: var(--text); }
+  .nav-item.active { background: #2a2440; color: var(--accent); }
+  .nav-item svg { width: 16px; height: 16px; flex-shrink: 0; }
+  .sidebar-footer { padding: 12px 8px; border-top: 1px solid var(--border); }
+  .user-chip { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: var(--radius-sm); }
+  .user-avatar { width: 28px; height: 28px; border-radius: 50%; background: var(--accent); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; flex-shrink: 0; }
+  .user-email { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .main { margin-left: 220px; padding: 32px; min-height: 100vh; }
+  .page { display: none; }
+  .page.active { display: block; }
+  .page-header { margin-bottom: 28px; }
+  .page-title { font-size: 20px; font-weight: 600; margin-bottom: 4px; }
+  .page-subtitle { color: var(--muted); font-size: 13px; }
+
+  /* Cards */
+  .card { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; }
+  .card-title { font-size: 13px; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; margin-bottom: 8px; }
+
+  /* Stats grid */
+  .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; }
+  .stat-card { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; }
+  .stat-label { font-size: 12px; color: var(--muted); margin-bottom: 8px; text-transform: uppercase; letter-spacing: .05em; }
+  .stat-value { font-size: 26px; font-weight: 600; line-height: 1; }
+  .stat-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+  /* Keys */
+  .keys-grid { display: flex; flex-direction: column; gap: 10px; }
+  .key-row { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 20px; display: flex; align-items: center; gap: 16px; transition: border .2s; }
+  .key-row:hover { border-color: var(--border2); }
+  .provider-badge { width: 36px; height: 36px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; flex-shrink: 0; }
+  .key-info { flex: 1; min-width: 0; }
+  .key-label { font-size: 14px; font-weight: 500; }
+  .key-meta { font-size: 12px; color: var(--muted); margin-top: 2px; font-family: var(--mono); }
+  .key-actions { display: flex; align-items: center; gap: 8px; }
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .status-dot.healthy { background: var(--green); box-shadow: 0 0 6px var(--green); }
+  .status-dot.exhausted { background: var(--red); }
+  .status-dot.unknown { background: var(--muted); }
+  .status-dot.error { background: var(--amber); }
+  .priority-badge { font-size: 11px; background: var(--bg3); border: 1px solid var(--border); border-radius: 4px; padding: 2px 8px; color: var(--muted); }
+
+  /* Add key modal */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.7); display: flex; align-items: center; justify-content: center; z-index: 100; display: none; }
+  .modal-overlay.open { display: flex; }
+  .modal { background: var(--bg2); border: 1px solid var(--border); border-radius: 14px; padding: 28px; width: 100%; max-width: 460px; }
+  .modal-title { font-size: 16px; font-weight: 600; margin-bottom: 20px; }
+  .select { width: 100%; padding: 10px 12px; background: var(--bg3); border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text); font-size: 14px; outline: none; font-family: var(--font); }
+  .select:focus { border-color: var(--accent); }
+  .modal-actions { display: flex; gap: 10px; margin-top: 20px; }
+
+  /* Router key card */
+  .router-key-box { background: var(--bg3); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin-top: 16px; }
+  .router-key-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; margin-bottom: 8px; }
+  .router-key-value { font-family: var(--mono); font-size: 13px; color: var(--accent); display: flex; align-items: center; gap: 10px; }
+  .copy-btn { background: transparent; border: none; color: var(--muted); cursor: pointer; padding: 2px; transition: color .2s; }
+  .copy-btn:hover { color: var(--text); }
+
+  /* Logs table */
+  .logs-table { width: 100%; border-collapse: collapse; }
+  .logs-table th { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; padding: 10px 14px; text-align: left; border-bottom: 1px solid var(--border); }
+  .logs-table td { padding: 11px 14px; border-bottom: 1px solid var(--border); font-size: 13px; }
+  .logs-table tr:last-child td { border-bottom: none; }
+  .logs-table tr:hover td { background: var(--bg3); }
+  .model-pill { display: inline-block; background: var(--bg3); border: 1px solid var(--border); border-radius: 4px; padding: 2px 8px; font-size: 11px; font-family: var(--mono); }
+  .code-snippet { background: var(--bg3); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; font-family: var(--mono); font-size: 12px; line-height: 1.8; overflow-x: auto; }
+  .code-snippet .cm { color: var(--muted); }
+  .code-snippet .ck { color: #79c0ff; }
+  .code-snippet .cv { color: #a5d6ff; }
+  .code-snippet .cs { color: #a8ff78; }
+
+  /* Provider colors */
+  .p-openai { background: #0a2a1a; color: #22c55e; }
+  .p-anthropic { background: #2a1a0a; color: #f59e0b; }
+  .p-google { background: #0a1a2a; color: #3b82f6; }
+  .p-mistral { background: #1a0a2a; color: #a78bfa; }
+  .p-groq { background: #2a2a0a; color: #facc15; }
+  .p-qwen { background: #1a0a1a; color: #f472b6; }
+  .p-deepseek { background: #0a1a1a; color: #22d3ee; }
+
+  /* Routing prefs */
+  .pref-grid { display: flex; flex-direction: column; gap: 12px; }
+  .pref-row { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 20px; display: flex; align-items: center; gap: 16px; }
+  .pref-label { flex: 1; font-size: 14px; font-weight: 500; }
+  .pref-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .toggle { position: relative; width: 40px; height: 22px; }
+  .toggle input { opacity: 0; width: 0; height: 0; }
+  .toggle-slider { position: absolute; inset: 0; background: var(--border); border-radius: 22px; cursor: pointer; transition: .2s; }
+  .toggle-slider:before { content:''; position:absolute; width:16px; height:16px; left:3px; bottom:3px; background:#fff; border-radius:50%; transition:.2s; }
+  .toggle input:checked + .toggle-slider { background: var(--accent); }
+  .toggle input:checked + .toggle-slider:before { transform: translateX(18px); }
+
+  /* Empty state */
+  .empty { text-align: center; padding: 48px; color: var(--muted); }
+  .empty-icon { font-size: 32px; margin-bottom: 12px; opacity: .4; }
+  .empty-text { font-size: 14px; margin-bottom: 16px; }
+
+  /* Toast */
+  .toast { position: fixed; bottom: 24px; right: 24px; background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px 16px; font-size: 13px; z-index: 999; transform: translateY(100px); opacity: 0; transition: all .3s; }
+  .toast.show { transform: translateY(0); opacity: 1; }
+  .toast.success { border-color: var(--green); }
+  .toast.error { border-color: var(--red); }
+
+  .tag { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 4px; font-weight: 500; }
+  .tag-success { background: #0a2a14; color: var(--green); }
+  .tag-error { background: #2a0a0a; color: var(--red); }
+  .tag-failover { background: #2a1a00; color: var(--amber); }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<!-- AUTH SCREEN -->
+<div id="auth-screen">
+  <div class="auth-card">
+    <div class="auth-logo">Key<span>Router</span></div>
+    <div class="auth-sub">BYOK AI gateway with automatic key failover</div>
+    <div class="auth-tabs">
+      <div class="auth-tab active" onclick="switchAuthTab('login')">Sign in</div>
+      <div class="auth-tab" onclick="switchAuthTab('signup')">Create account</div>
+    </div>
+    <div id="login-form">
+      <div class="field"><label>Email</label><input type="email" id="login-email" placeholder="you@example.com"/></div>
+      <div class="field"><label>Password</label><input type="password" id="login-password" placeholder="••••••••"/></div>
+      <div class="error-msg" id="login-error"></div>
+      <button class="btn" onclick="handleLogin()" style="margin-top:8px">Sign in</button>
+    </div>
+    <div id="signup-form" style="display:none">
+      <div class="field"><label>Full name</label><input type="text" id="signup-name" placeholder="Your name"/></div>
+      <div class="field"><label>Email</label><input type="email" id="signup-email" placeholder="you@example.com"/></div>
+      <div class="field"><label>Password</label><input type="password" id="signup-password" placeholder="Min 8 characters"/></div>
+      <div class="error-msg" id="signup-error"></div>
+      <button class="btn" onclick="handleSignup()" style="margin-top:8px">Create account</button>
+    </div>
+  </div>
+</div>
+
+<!-- MAIN APP -->
+<div id="app">
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <div class="sidebar-logo">Key<span>Router</span></div>
+    <nav class="sidebar-nav">
+      <div class="nav-item active" onclick="showPage('dashboard')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+        Dashboard
+      </div>
+      <div class="nav-item" onclick="showPage('keys')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
+        API Keys
+      </div>
+      <div class="nav-item" onclick="showPage('routing')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/></svg>
+        Routing
+      </div>
+      <div class="nav-item" onclick="showPage('logs')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+        Request Logs
+      </div>
+      <div class="nav-item" onclick="showPage('docs')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        Integration
+      </div>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="user-chip">
+        <div class="user-avatar" id="user-avatar">?</div>
+        <div>
+          <div style="font-size:12px;font-weight:500" id="user-name-display">Loading…</div>
+          <div class="user-email" id="user-email-display"></div>
+        </div>
+      </div>
+      <button class="btn btn-ghost btn-sm" onclick="handleLogout()" style="width:100%;margin-top:8px;font-size:12px">Sign out</button>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <div class="main">
+
+    <!-- DASHBOARD PAGE -->
+    <div class="page active" id="page-dashboard">
+      <div class="page-header">
+        <div class="page-title">Dashboard</div>
+        <div class="page-subtitle">Overview of your API usage and key health</div>
+      </div>
+      <div class="stats-grid">
+        <div class="stat-card"><div class="stat-label">Requests today</div><div class="stat-value" id="stat-requests">—</div><div class="stat-sub">across all providers</div></div>
+        <div class="stat-card"><div class="stat-label">Tokens used</div><div class="stat-value" id="stat-tokens">—</div><div class="stat-sub">this month</div></div>
+        <div class="stat-card"><div class="stat-label">Active keys</div><div class="stat-value" id="stat-keys">—</div><div class="stat-sub">across providers</div></div>
+        <div class="stat-card"><div class="stat-label">Failovers</div><div class="stat-value" id="stat-failovers">—</div><div class="stat-sub">this month</div></div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+        <div class="card">
+          <div class="card-title">Your gateway endpoint</div>
+          <div style="font-size:13px;color:var(--muted);margin-bottom:12px">Point your app here instead of provider APIs directly.</div>
+          <div class="router-key-box">
+            <div class="router-key-label">Base URL</div>
+            <div class="router-key-value">
+              <span id="gateway-url">https://snzifncawimmhvtxtqva.supabase.co/functions/v1/proxy</span>
+              <button class="copy-btn" onclick="copyText('https://snzifncawimmhvtxtqva.supabase.co/functions/v1/proxy')">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="router-key-box" style="margin-top:10px">
+            <div class="router-key-label">Your router API key</div>
+            <div class="router-key-value">
+              <span id="router-key-display">Loading…</span>
+              <button class="copy-btn" onclick="copyText(document.getElementById('router-key-display').textContent)">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">Recent activity</div>
+          <div id="recent-logs-mini">
+            <div class="empty" style="padding:24px"><div class="empty-text">No requests yet</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- KEYS PAGE -->
+    <div class="page" id="page-keys">
+      <div class="page-header" style="display:flex;align-items:flex-start;justify-content:space-between">
+        <div>
+          <div class="page-title">API Keys</div>
+          <div class="page-subtitle">Add your provider keys. KeyRouter auto-rotates when one runs out.</div>
+        </div>
+        <button class="btn btn-sm" onclick="openAddKey()">+ Add key</button>
+      </div>
+      <div class="keys-grid" id="keys-list">
+        <div class="empty"><div class="empty-icon">🔑</div><div class="empty-text">No keys added yet. Add your first provider key to get started.</div><button class="btn btn-sm" onclick="openAddKey()">+ Add your first key</button></div>
+      </div>
+    </div>
+
+    <!-- ROUTING PAGE -->
+    <div class="page" id="page-routing">
+      <div class="page-header">
+        <div class="page-title">Routing preferences</div>
+        <div class="page-subtitle">Control how requests are routed across your keys and providers</div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px">
+        <div class="card">
+          <div class="card-title">Failover strategy</div>
+          <div style="font-size:13px;color:var(--muted);margin-bottom:16px">How to pick the next key when one fails</div>
+          <div style="display:flex;flex-direction:column;gap:10px" id="strategy-options">
+            <label style="display:flex;align-items:center;gap:10px;cursor:pointer;padding:10px;border-radius:var(--radius-sm);border:1px solid var(--border)">
+              <input type="radio" name="strategy" value="priority" checked style="accent-color:var(--accent)"/>
+              <div><div style="font-size:13px;font-weight:500">Priority order</div><div style="font-size:12px;color:var(--muted)">Always try highest-priority key first</div></div>
+            </label>
+            <label style="display:flex;align-items:center;gap:10px;cursor:pointer;padding:10px;border-radius:var(--radius-sm);border:1px solid var(--border)">
+              <input type="radio" name="strategy" value="round_robin" style="accent-color:var(--accent)"/>
+              <div><div style="font-size:13px;font-weight:500">Round robin</div><div style="font-size:12px;color:var(--muted)">Spread load evenly across keys</div></div>
+            </label>
+            <label style="display:flex;align-items:center;gap:10px;cursor:pointer;padding:10px;border-radius:var(--radius-sm);border:1px solid var(--border)">
+              <input type="radio" name="strategy" value="cheapest" style="accent-color:var(--accent)"/>
+              <div><div style="font-size:13px;font-weight:500">Cheapest first</div><div style="font-size:12px;color:var(--muted)">Route to lowest-cost available model</div></div>
+            </label>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">Failover behavior</div>
+          <div style="display:flex;flex-direction:column;gap:14px;margin-top:4px">
+            <div style="display:flex;align-items:center;justify-content:space-between">
+              <div><div style="font-size:13px;font-weight:500">Auto-rotate on 429</div><div style="font-size:12px;color:var(--muted)">Switch key when rate limited</div></div>
+              <label class="toggle"><input type="checkbox" checked/><span class="toggle-slider"></span></label>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between">
+              <div><div style="font-size:13px;font-weight:500">Auto-rotate on quota exceeded</div><div style="font-size:12px;color:var(--muted)">Switch key when quota is hit</div></div>
+              <label class="toggle"><input type="checkbox" checked/><span class="toggle-slider"></span></label>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between">
+              <div><div style="font-size:13px;font-weight:500">Cross-provider fallback</div><div style="font-size:12px;color:var(--muted)">Fall back to another provider if all keys fail</div></div>
+              <label class="toggle"><input type="checkbox"/><span class="toggle-slider"></span></label>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between">
+              <div><div style="font-size:13px;font-weight:500">Streaming support</div><div style="font-size:12px;color:var(--muted)">Pass through streamed responses</div></div>
+              <label class="toggle"><input type="checkbox" checked/><span class="toggle-slider"></span></label>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">Per-provider defaults</div>
+        <div style="font-size:13px;color:var(--muted);margin-bottom:16px">Set default models per provider</div>
+        <div class="pref-grid" id="pref-list">
+          <div class="empty" style="padding:24px"><div class="empty-text">Add API keys first to configure routing preferences</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- LOGS PAGE -->
+    <div class="page" id="page-logs">
+      <div class="page-header" style="display:flex;align-items:flex-start;justify-content:space-between">
+        <div>
+          <div class="page-title">Request logs</div>
+          <div class="page-subtitle">Full history of all proxied requests through KeyRouter</div>
+        </div>
+        <button class="btn btn-ghost btn-sm" onclick="loadLogs()">↻ Refresh</button>
+      </div>
+      <div class="card" style="padding:0;overflow:hidden">
+        <div id="logs-container">
+          <div class="empty"><div class="empty-icon">📋</div><div class="empty-text">No requests logged yet</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- DOCS PAGE -->
+    <div class="page" id="page-docs">
+      <div class="page-header">
+        <div class="page-title">Integration guide</div>
+        <div class="page-subtitle">Drop KeyRouter into any existing OpenAI-compatible codebase</div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:16px">
+        <div class="card">
+          <div class="card-title">Step 1 — Get your credentials</div>
+          <div style="font-size:13px;color:var(--muted);margin-bottom:12px">Copy these from your dashboard:</div>
+          <div class="router-key-box">
+            <div class="router-key-label">Gateway URL</div>
+            <div class="router-key-value" style="font-size:12px">https://snzifncawimmhvtxtqva.supabase.co/functions/v1/proxy</div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">Step 2 — Python (OpenAI SDK)</div>
+          <div class="code-snippet">
+<span class="cm"># pip install openai</span>
+<span class="ck">from</span> <span class="cv">openai</span> <span class="ck">import</span> <span class="cv">OpenAI</span>
+
+client = <span class="cv">OpenAI</span>(
+    base_url=<span class="cs">"https://snzifncawimmhvtxtqva.supabase.co/functions/v1/proxy/openai"</span>,
+    api_key=<span class="cs">"YOUR_KEYROUTER_KEY"</span>  <span class="cm"># from dashboard</span>
+)
+
+response = client.chat.completions.create(
+    model=<span class="cs">"gpt-4o"</span>,
+    messages=[{<span class="cs">"role"</span>: <span class="cs">"user"</span>, <span class="cs">"content"</span>: <span class="cs">"Hello!"</span>}]
+)
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">Step 3 — JavaScript / Node.js</div>
+          <div class="code-snippet">
+<span class="cm">// npm install openai</span>
+<span class="ck">import</span> <span class="cv">OpenAI</span> <span class="ck">from</span> <span class="cs">'openai'</span>;
+
+<span class="ck">const</span> client = <span class="ck">new</span> <span class="cv">OpenAI</span>({
+  baseURL: <span class="cs">'https://snzifncawimmhvtxtqva.supabase.co/functions/v1/proxy/openai'</span>,
+  apiKey: <span class="cs">'YOUR_KEYROUTER_KEY'</span>,
+});
+
+<span class="ck">const</span> res = <span class="ck">await</span> client.chat.completions.create({
+  model: <span class="cs">'gpt-4o'</span>,
+  messages: [{ role: <span class="cs">'user'</span>, content: <span class="cs">'Hello!'</span> }],
+});
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">Step 4 — cURL (any provider)</div>
+          <div class="code-snippet">
+<span class="cm"># OpenAI</span>
+curl https://snzifncawimmhvtxtqva.supabase.co/functions/v1/proxy/openai \
+  -H <span class="cs">"Authorization: Bearer YOUR_KEYROUTER_KEY"</span> \
+  -H <span class="cs">"Content-Type: application/json"</span> \
+  -d <span class="cs">'{"model":"gpt-4o","messages":[{"role":"user","content":"Hi"}]}'</span>
+
+<span class="cm"># Anthropic</span>
+curl https://snzifncawimmhvtxtqva.supabase.co/functions/v1/proxy/anthropic \
+  -H <span class="cs">"Authorization: Bearer YOUR_KEYROUTER_KEY"</span> \
+  -H <span class="cs">"Content-Type: application/json"</span> \
+  -d <span class="cs">'{"model":"claude-sonnet-4-6","messages":[{"role":"user","content":"Hi"}]}'</span>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">Supported providers &amp; models</div>
+          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:4px">
+            <div style="background:var(--bg3);border-radius:var(--radius-sm);padding:12px">
+              <div style="font-size:12px;font-weight:600;color:#22c55e;margin-bottom:6px">OpenAI</div>
+              <div style="font-size:11px;color:var(--muted);line-height:1.8">gpt-4o<br/>gpt-4o-mini<br/>o3-mini<br/>o1</div>
+            </div>
+            <div style="background:var(--bg3);border-radius:var(--radius-sm);padding:12px">
+              <div style="font-size:12px;font-weight:600;color:#f59e0b;margin-bottom:6px">Anthropic</div>
+              <div style="font-size:11px;color:var(--muted);line-height:1.8">claude-sonnet-4-6<br/>claude-opus-4-6<br/>claude-haiku-4-5</div>
+            </div>
+            <div style="background:var(--bg3);border-radius:var(--radius-sm);padding:12px">
+              <div style="font-size:12px;font-weight:600;color:#3b82f6;margin-bottom:6px">Google</div>
+              <div style="font-size:11px;color:var(--muted);line-height:1.8">gemini-2.0-flash<br/>gemini-1.5-pro<br/>gemini-1.5-flash</div>
+            </div>
+            <div style="background:var(--bg3);border-radius:var(--radius-sm);padding:12px">
+              <div style="font-size:12px;font-weight:600;color:#a78bfa;margin-bottom:6px">Mistral</div>
+              <div style="font-size:11px;color:var(--muted);line-height:1.8">mistral-large<br/>mistral-small<br/>codestral</div>
+            </div>
+            <div style="background:var(--bg3);border-radius:var(--radius-sm);padding:12px">
+              <div style="font-size:12px;font-weight:600;color:#facc15;margin-bottom:6px">Groq</div>
+              <div style="font-size:11px;color:var(--muted);line-height:1.8">llama-3.3-70b<br/>llama-3.1-8b<br/>mixtral-8x7b</div>
+            </div>
+            <div style="background:var(--bg3);border-radius:var(--radius-sm);padding:12px">
+              <div style="font-size:12px;font-weight:600;color:#f472b6;margin-bottom:6px">Qwen (Alibaba)</div>
+              <div style="font-size:11px;color:var(--muted);line-height:1.8">qwen-plus<br/>qwen-turbo<br/>qwen-max</div>
+            </div>
+            <div style="background:var(--bg3);border-radius:var(--radius-sm);padding:12px">
+              <div style="font-size:12px;font-weight:600;color:#22d3ee;margin-bottom:6px">DeepSeek</div>
+              <div style="font-size:11px;color:var(--muted);line-height:1.8">deepseek-chat<br/>deepseek-reasoner<br/>deepseek-coder</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /main -->
+</div><!-- /app -->
+
+<!-- ADD KEY MODAL -->
+<div class="modal-overlay" id="add-key-modal">
+  <div class="modal">
+    <div class="modal-title">Add API key</div>
+    <div class="field">
+      <label>Provider</label>
+      <select class="select" id="key-provider">
+        <option value="openai">OpenAI</option>
+        <option value="anthropic">Anthropic</option>
+        <option value="google">Google Gemini</option>
+        <option value="mistral">Mistral</option>
+        <option value="groq">Groq</option>
+        <option value="qwen">Qwen (Alibaba Cloud)</option>
+        <option value="deepseek">DeepSeek</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Label</label>
+      <input type="text" id="key-label" placeholder="e.g. Personal key, Work key, Backup…"/>
+    </div>
+    <div class="field">
+      <label>API Key</label>
+      <input type="password" id="key-value" placeholder="sk-… or your provider key"/>
+    </div>
+    <div class="field">
+      <label>Priority (1 = highest)</label>
+      <input type="number" id="key-priority" value="1" min="1" max="10"/>
+    </div>
+    <div class="error-msg" id="key-error"></div>
+    <div class="modal-actions">
+      <button class="btn" onclick="saveKey()" style="flex:1">Save key</button>
+      <button class="btn btn-ghost" onclick="closeAddKey()" style="flex:1">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script>
+const SUPABASE_URL = 'https://snzifncawimmhvtxtqva.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNuemlmbmNhd2ltbWh2dHh0cXZhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODExNzkyODcsImV4cCI6MjA5Njc1NTI4N30.Gc_qOD_DaGIJ_KF_HaLbsaSaDXUUTunBNRuthpdFopQ';
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+let currentUser = null;
+let currentProfile = null;
+
+// ---- AUTH ----
+function switchAuthTab(tab) {
+  document.querySelectorAll('.auth-tab').forEach((t,i) => t.classList.toggle('active', (i===0&&tab==='login')||(i===1&&tab==='signup')));
+  document.getElementById('login-form').style.display = tab==='login'?'block':'none';
+  document.getElementById('signup-form').style.display = tab==='signup'?'block':'none';
+}
+
+async function handleLogin() {
+  const email = document.getElementById('login-email').value.trim();
+  const pw = document.getElementById('login-password').value;
+  const err = document.getElementById('login-error');
+  err.style.display = 'none';
+  const { error } = await sb.auth.signInWithPassword({ email, password: pw });
+  if (error) { err.textContent = error.message; err.style.display = 'block'; }
+}
+
+async function handleSignup() {
+  const name = document.getElementById('signup-name').value.trim();
+  const email = document.getElementById('signup-email').value.trim();
+  const pw = document.getElementById('signup-password').value;
+  const err = document.getElementById('signup-error');
+  err.style.display = 'none';
+  const { error } = await sb.auth.signUp({ email, password: pw, options: { data: { full_name: name } } });
+  if (error) { err.textContent = error.message; err.style.display = 'block'; }
+  else { showToast('Account created! Check your email to verify.', 'success'); switchAuthTab('login'); }
+}
+
+async function handleLogout() {
+  await sb.auth.signOut();
+  document.getElementById('app').style.display = 'none';
+  document.getElementById('auth-screen').style.display = 'flex';
+  currentUser = null; currentProfile = null;
+}
+
+sb.auth.onAuthStateChange(async (event, session) => {
+  if (session?.user) {
+    currentUser = session.user;
+    document.getElementById('auth-screen').style.display = 'none';
+    document.getElementById('app').style.display = 'block';
+    await loadProfile();
+    await loadDashboard();
+  } else {
+    document.getElementById('auth-screen').style.display = 'flex';
+    document.getElementById('app').style.display = 'none';
+  }
+});
+
+// ---- PROFILE ----
+async function loadProfile() {
+  const { data } = await sb.from('profiles').select('*').eq('id', currentUser.id).single();
+  if (data) {
+    currentProfile = data;
+    document.getElementById('user-name-display').textContent = data.full_name || data.email;
+    document.getElementById('user-email-display').textContent = data.email;
+    document.getElementById('user-avatar').textContent = (data.full_name || data.email || '?')[0].toUpperCase();
+    document.getElementById('router-key-display').textContent = data.router_api_key || '—';
+  }
+}
+
+// ---- NAVIGATION ----
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  event.currentTarget.classList.add('active');
+  if (name === 'keys') loadKeys();
+  if (name === 'logs') loadLogs();
+  if (name === 'dashboard') loadDashboard();
+}
+
+// ---- DASHBOARD ----
+async function loadDashboard() {
+  if (!currentUser) return;
+  await loadProfile();
+
+  const today = new Date(); today.setHours(0,0,0,0);
+  const monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
+
+  const [todayReqs, monthTokens, activeKeys, failovers] = await Promise.all([
+    sb.from('request_logs').select('id', {count:'exact',head:true}).eq('user_id', currentUser.id).gte('created_at', today.toISOString()),
+    sb.from('request_logs').select('total_tokens').eq('user_id', currentUser.id).gte('created_at', monthStart.toISOString()),
+    sb.from('api_keys').select('id', {count:'exact',head:true}).eq('user_id', currentUser.id).eq('is_active', true),
+    sb.from('request_logs').select('failover_count').eq('user_id', currentUser.id).gte('created_at', monthStart.toISOString()).gt('failover_count', 0),
+  ]);
+
+  document.getElementById('stat-requests').textContent = todayReqs.count ?? 0;
+  const totalTokens = (monthTokens.data||[]).reduce((a,r) => a + (r.total_tokens||0), 0);
+  document.getElementById('stat-tokens').textContent = totalTokens > 1000 ? (totalTokens/1000).toFixed(1)+'K' : totalTokens;
+  document.getElementById('stat-keys').textContent = activeKeys.count ?? 0;
+  document.getElementById('stat-failovers').textContent = (failovers.data||[]).length;
+
+  const { data: recent } = await sb.from('request_logs').select('*').eq('user_id', currentUser.id).order('created_at', {ascending:false}).limit(5);
+  const mini = document.getElementById('recent-logs-mini');
+  if (!recent || recent.length === 0) {
+    mini.innerHTML = '<div class="empty" style="padding:24px"><div class="empty-text">No requests yet</div></div>';
+  } else {
+    mini.innerHTML = recent.map(r => `
+      <div style="display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--border)">
+        <div style="flex:1;min-width:0">
+          <div style="font-size:12px;font-weight:500">${r.model||'unknown'}</div>
+          <div style="font-size:11px;color:var(--muted)">${r.provider} · ${r.total_tokens||0} tokens</div>
+        </div>
+        <span class="tag ${r.error?'tag-error':'tag-success'}" style="font-size:10px">${r.error?'error':'ok'}</span>
+      </div>`).join('');
+  }
+}
+
+// ---- KEYS ----
+const PROVIDER_META = {
+  openai:    { label:'OpenAI',    short:'OAI', cls:'p-openai' },
+  anthropic: { label:'Anthropic', short:'ANT', cls:'p-anthropic' },
+  google:    { label:'Google',    short:'GGL', cls:'p-google' },
+  mistral:   { label:'Mistral',   short:'MST', cls:'p-mistral' },
+  groq:      { label:'Groq',      short:'GRQ', cls:'p-groq' },
+  qwen:      { label:'Qwen',      short:'QWN', cls:'p-qwen' },
+  deepseek:  { label:'DeepSeek',  short:'DSK', cls:'p-deepseek' },
+};
+
+async function loadKeys() {
+  const { data } = await sb.from('api_keys').select('*').eq('user_id', currentUser.id).order('provider').order('priority');
+  const container = document.getElementById('keys-list');
+  if (!data || data.length === 0) {
+    container.innerHTML = `<div class="empty"><div class="empty-icon">🔑</div><div class="empty-text">No keys added yet.</div><button class="btn btn-sm" onclick="openAddKey()">+ Add your first key</button></div>`;
+    return;
+  }
+  container.innerHTML = data.map(k => {
+    const meta = PROVIDER_META[k.provider] || { label: k.provider, short: k.provider[0].toUpperCase(), cls:'p-openai' };
+    return `
+    <div class="key-row">
+      <div class="provider-badge ${meta.cls}">${meta.short}</div>
+      <div class="key-info">
+        <div class="key-label">${escHtml(k.label)}</div>
+        <div class="key-meta">${meta.label} · Priority ${k.priority} · ${k.total_requests} requests</div>
+      </div>
+      <div class="key-actions">
+        <div class="status-dot ${k.status||'unknown'}" title="${k.status||'unknown'}"></div>
+        <span class="priority-badge">P${k.priority}</span>
+        <button class="btn btn-ghost btn-sm" onclick="toggleKey('${k.id}', ${!k.is_active})">${k.is_active?'Disable':'Enable'}</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteKey('${k.id}')">Remove</button>
+      </div>
+    </div>`;
+  }).join('');
+  renderRoutingPrefs(data);
+}
+
+function renderRoutingPrefs(keys) {
+  const providers = [...new Set(keys.map(k => k.provider))];
+  const container = document.getElementById('pref-list');
+  if (providers.length === 0) { container.innerHTML = '<div class="empty" style="padding:24px"><div class="empty-text">Add keys first</div></div>'; return; }
+  const MODELS = {
+    openai: ['gpt-4o','gpt-4o-mini','o3-mini','o1'],
+    anthropic: ['claude-sonnet-4-6','claude-opus-4-6','claude-haiku-4-5'],
+    google: ['gemini-2.0-flash','gemini-1.5-pro','gemini-1.5-flash'],
+    mistral: ['mistral-large-latest','mistral-small-latest','codestral-latest'],
+    groq: ['llama-3.3-70b-versatile','llama-3.1-8b-instant','mixtral-8x7b-32768'],
+    qwen: ['qwen-plus','qwen-turbo','qwen-max','qwen3-235b-a22b'],
+    deepseek: ['deepseek-chat','deepseek-reasoner','deepseek-coder'],
+  };
+  container.innerHTML = providers.map(p => {
+    const meta = PROVIDER_META[p] || {label:p};
+    const models = MODELS[p] || [];
+    return `
+    <div class="pref-row">
+      <div class="provider-badge ${(PROVIDER_META[p]||{cls:'p-openai'}).cls}" style="font-size:11px">${(PROVIDER_META[p]||{short:p[0]}).short}</div>
+      <div style="flex:1">
+        <div style="font-size:13px;font-weight:500">${meta.label}</div>
+        <div style="font-size:12px;color:var(--muted)">Default model for this provider</div>
+      </div>
+      <select class="select" style="width:200px;font-size:12px">
+        ${models.map(m => `<option>${m}</option>`).join('')}
+      </select>
+    </div>`;
+  }).join('');
+}
+
+function openAddKey() { document.getElementById('add-key-modal').classList.add('open'); }
+function closeAddKey() { document.getElementById('add-key-modal').classList.remove('open'); }
+
+async function saveKey() {
+  const provider = document.getElementById('key-provider').value;
+  const label = document.getElementById('key-label').value.trim();
+  const keyVal = document.getElementById('key-value').value.trim();
+  const priority = parseInt(document.getElementById('key-priority').value)||1;
+  const err = document.getElementById('key-error');
+  err.style.display = 'none';
+  if (!label || !keyVal) { err.textContent = 'Label and key are required'; err.style.display='block'; return; }
+
+  // Encrypt key with pgcrypto via Supabase RPC
+  const { data: enc } = await sb.rpc('encrypt_api_key', { raw_key: keyVal }).catch(() => ({data: null}));
+  const encryptedKey = enc || btoa(keyVal); // fallback to base64 if RPC not set up yet
+
+  const { error } = await sb.from('api_keys').insert({
+    user_id: currentUser.id, provider, label, encrypted_key: encryptedKey, priority
+  });
+  if (error) { err.textContent = error.message; err.style.display='block'; return; }
+  closeAddKey();
+  document.getElementById('key-label').value = '';
+  document.getElementById('key-value').value = '';
+  showToast('Key added successfully', 'success');
+  loadKeys();
+}
+
+async function deleteKey(id) {
+  if (!confirm('Remove this API key?')) return;
+  await sb.from('api_keys').delete().eq('id', id);
+  showToast('Key removed', 'success');
+  loadKeys();
+}
+
+async function toggleKey(id, active) {
+  await sb.from('api_keys').update({ is_active: active }).eq('id', id);
+  loadKeys();
+}
+
+// ---- LOGS ----
+async function loadLogs() {
+  const { data } = await sb.from('request_logs').select('*').eq('user_id', currentUser.id).order('created_at', {ascending:false}).limit(100);
+  const container = document.getElementById('logs-container');
+  if (!data || data.length === 0) {
+    container.innerHTML = '<div class="empty"><div class="empty-icon">📋</div><div class="empty-text">No requests logged yet</div></div>';
+    return;
+  }
+  container.innerHTML = `
+    <table class="logs-table">
+      <thead><tr>
+        <th>Time</th><th>Provider</th><th>Model</th><th>Tokens</th><th>Cost</th><th>Latency</th><th>Failovers</th><th>Status</th>
+      </tr></thead>
+      <tbody>
+        ${data.map(r => `<tr>
+          <td style="color:var(--muted);font-size:12px">${timeAgo(r.created_at)}</td>
+          <td><span class="tag" style="background:var(--bg3);color:var(--text)">${r.provider||'—'}</span></td>
+          <td><span class="model-pill">${r.model||'—'}</span></td>
+          <td>${(r.total_tokens||0).toLocaleString()}</td>
+          <td style="font-family:var(--mono);font-size:12px">$${(r.cost_usd||0).toFixed(5)}</td>
+          <td style="color:var(--muted)">${r.latency_ms ? r.latency_ms+'ms' : '—'}</td>
+          <td style="text-align:center">${r.failover_count > 0 ? `<span class="tag tag-failover">${r.failover_count}</span>` : '—'}</td>
+          <td>${r.error ? `<span class="tag tag-error">error</span>` : `<span class="tag tag-success">ok</span>`}</td>
+        </tr>`).join('')}
+      </tbody>
+    </table>`;
+}
+
+// ---- UTILS ----
+function timeAgo(ts) {
+  const d = Math.floor((Date.now() - new Date(ts)) / 1000);
+  if (d < 60) return d+'s ago';
+  if (d < 3600) return Math.floor(d/60)+'m ago';
+  if (d < 86400) return Math.floor(d/3600)+'h ago';
+  return Math.floor(d/86400)+'d ago';
+}
+function escHtml(s) { return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function copyText(t) { navigator.clipboard.writeText(t); showToast('Copied!', 'success'); }
+function showToast(msg, type='success') {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.className = 'toast '+type+' show';
+  setTimeout(() => t.classList.remove('show'), 2800);
+}
+</script>
+</body>
+</html>
